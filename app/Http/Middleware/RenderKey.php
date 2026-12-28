@@ -13,7 +13,12 @@ class RenderKey
         $request->headers->set('Accept', 'application/json');
         abort_unless(config('local-studio.enabled'), 404);
         $origin = $request->header('Origin');
-        abort_if($origin !== null && $origin !== $request->getSchemeAndHttpHost(), 403);
+        // Local browser clients call the same HTTPS API as desktop agents.
+        // Match only exact loopback origins, never arbitrary subdomains or file origins.
+        if ($origin !== null && $origin !== $request->getSchemeAndHttpHost()) {
+            $loopback = preg_match('~\Ahttps?://(?:localhost|127\.0\.0\.1|\[::1\])(?::([0-9]{1,5}))?\z~i', $origin, $parts);
+            abort_unless($loopback && (!isset($parts[1]) || ((int) $parts[1] >= 1 && (int) $parts[1] <= 65535)), 403);
+        }
 
         $key = $request->bearerToken();
         $user = is_string($key) && preg_match('/^dcv_[a-f0-9]{64}$/D', $key)

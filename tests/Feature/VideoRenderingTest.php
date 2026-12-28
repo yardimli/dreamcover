@@ -25,7 +25,7 @@ class VideoRenderingTest extends TestCase
             '2026_12_15_120000_create_local_studio', '2026_12_28_000001_add_video_render_access'] as $name) {
             (require database_path("migrations/$name.php"))->up();
         }
-        DB::statement('create table prompts (id integer, generation_type text, render_status integer, user_id integer)');
+        DB::statement('create table prompts (id integer, generation_type text, render_status integer, user_id integer, filename text, model text, upscale_status integer, notes text)');
         $this->withoutVite();
         config(['local-studio.enabled' => true, 'local-studio.hub' => 'https://hub.test', 'local-studio.token' => 'relay']);
         Storage::fake('local');
@@ -60,6 +60,34 @@ class VideoRenderingTest extends TestCase
     {
         return $this->postJson(self::API.'/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call',
             'params' => ['name' => $name, 'arguments' => $args]])->assertOk();
+    }
+
+    public function test_overview_links_to_agent_instructions(): void
+    {
+        $user = $this->connect();
+        $overview = $this->actingAs($user)->get('/home')->assertOk();
+        $guide = $this->get('/rendering')->assertOk()->assertSee('Running on localhost?');
+        foreach (['connect', 'key', 'first-video', 'api'] as $anchor) {
+            $overview->assertSee(route('render.guide').'#'.$anchor);
+            $guide->assertSee('id="'.$anchor.'"', false);
+        }
+        config(['local-studio.enabled' => false]);
+        $this->get('/home')->assertOk()->assertDontSee('Connect an MCP agent');
+    }
+
+    public function test_loopback_origins_require_keys_and_external_origins_remain_blocked(): void
+    {
+        $url = self::API.'/mcp';
+        $ping = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
+        $this->withHeader('Origin', 'http://localhost:3000')->postJson($url, $ping)->assertUnauthorized();
+        $this->connect();
+        foreach (['http://localhost:3000', 'http://127.0.0.1:8080', 'http://[::1]:5173', 'https://localhost'] as $origin) {
+            $this->withHeader('Origin', $origin)->postJson($url, $ping)->assertOk()->assertJsonPath('id', 1);
+            $this->getJson(self::API.'/queue')->assertOk();
+        }
+        foreach (['null', 'http://localhost.example.org', 'https://127.0.0.1:99999', 'http://localhost@external.test', 'https://example.org'] as $origin) {
+            $this->withHeader('Origin', $origin)->postJson($url, $ping)->assertForbidden();
+        }
     }
 
     public function test_keys_require_permission_and_are_rotated_and_revoked(): void
