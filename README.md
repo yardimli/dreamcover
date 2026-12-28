@@ -45,6 +45,10 @@ Start with `video_status` (no ID) or `GET /queue`. Use `video_catalog` to choose
 
 Uploads and results appear in the user's **Third-party rendering** project in Local Studio. The key cannot read other projects. If a browser video is using the slot elsewhere, the queue reports busy without disclosing that video's details. See the public guide for HTTP examples and the tool arguments.
 
+### Voice Studio
+
+Open **Create → Voice Studio** to audition Qwen3-TTS voices, save recordings you have permission to clone and script multi-speaker dialogue. Download a WAV, replace an MP4 soundtrack or use experimental MiniMax H3 video generation to animate speech. The original video stays intact. See the [Windows worker and setup guide](voice/README.md).
+
 ### Vector Studio
 
 Start with a sample or describe artwork with up to four reference images. Review generated Python before approving it. Edit paths, nodes, fills, strokes, transforms and layer order, then save a version or branch from an earlier one. Export SVG, EPS and PNG, inspect the EPS proof or download a ZIP with source and scene files. Verify S3 backups before clearing local copies.

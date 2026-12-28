@@ -289,3 +289,4 @@
 
 require __DIR__.'/vector.php';
 require __DIR__.'/local-studio.php';
+require __DIR__.'/voice.php';

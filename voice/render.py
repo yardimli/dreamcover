@@ -1,0 +1,135 @@
+"""Local-only ComfyUI workflows. No user-supplied URLs or workflow graphs."""
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import time
+import wave
+from pathlib import Path
+
+import imageio_ffmpeg
+import requests
+
+ROOT = Path(__file__).resolve().parent
+COMFY = Path(os.getenv("COMFY_DIR", r"E:\ComfyUI_windows_portable\ComfyUI"))
+URL = "http://127.0.0.1:8188"
+
+
+class BadMedia(Exception):
+    pass
+
+
+def ff(*args):
+    result = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-y", "-hide_banner",
+                             *map(str, args)], capture_output=True, timeout=150)
+    if result.returncode:
+        raise BadMedia("media")
+    return result.stderr.decode(errors="replace")
+
+
+def duration(path):
+    info = ff("-protocol_whitelist", "file", "-i", path, "-t", "0.01", "-f", "null", "-")
+    match = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", info)
+    if not match:
+        raise BadMedia("media")
+    h, m, s = map(float, match.groups())
+    return h * 3600 + m * 60 + s
+
+
+def submit(graph):
+    res = requests.post(URL + "/prompt", json={"prompt": graph}, timeout=60)
+    if not res.ok:
+        print("ComfyUI rejected workflow", list(res.json().get("node_errors", {})), flush=True)
+    res.raise_for_status()
+    pid = res.json()["prompt_id"]
+    for _ in range(1800):
+        time.sleep(2)
+        response = requests.get(URL + "/history/" + pid, timeout=30)
+        response.raise_for_status()
+        record = response.json().get(pid)
+        if record:
+            if not record["status"]["completed"]:
+                raise RuntimeError("ComfyUI rendering failed. See ComfyUI console.")
+            return record["outputs"]
+    raise TimeoutError("ComfyUI timed out")
+
+
+def speech(folder, data):
+    for key in data["transcripts"]:
+        if not re.fullmatch(r"sample_\d+", key):
+            raise BadMedia("media")
+        path = folder / ("sample-" + key[7:] + ".wav")
+        ff("-protocol_whitelist", "file", "-i", folder / key, "-t", 31, "-vn", "-ar", 24000, "-ac", 1, path)
+        with wave.open(str(path), "rb") as audio:
+            if not 3 <= audio.getnframes() / audio.getframerate() <= 30:
+                raise BadMedia("short")
+    (folder / "job.json").write_text(json.dumps(data), encoding="utf-8")
+    submit({"1": {"class_type": "DreamCoverDialogue", "inputs": {"ticket": folder.name}}})
+    return folder / "speech.wav"
+
+
+def workflow(ticket, seconds, width, height, direction):
+    graph = json.loads((ROOT / "video_minimax_h3_r2v_api.json").read_text(encoding="utf-8"))
+    graph = {k: v for k, v in graph.items() if v["class_type"] not in ("LoadImage", "ResolutionSelector", "VAEDecodeAudio")}
+    ref = graph["136"]["inputs"]
+    for key in list(ref):
+        if key.startswith("ref_") and "." in key:
+            del ref[key]
+    graph["dc_video"] = {"class_type": "LoadVideo", "inputs": {"file": ticket + ".mp4"}}
+    graph["dc_frames"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["dc_video", 0]}}
+    graph["dc_audio"] = {"class_type": "LoadAudio", "inputs": {"audio": ticket + ".wav"}}
+    ref.update({"width": width, "height": height, "ref_videos.ref_video_0": ["dc_frames", 0],
+                "ref_video_audios.ref_video_audio_0": ["dc_audio", 0]})
+    graph["138"]["inputs"]["value"] = (
+        "Recreate <Video 1> faithfully with <Audio 1> as its synchronized dialogue. "
+        "Keep characters, composition, background and motion. Animate only the speaking person's "
+        "mouth naturally to the exact syllables and pauses of the audio. No subtitles. " + direction)
+    graph["132"]["inputs"]["value"] = seconds
+    graph["129"]["inputs"]["noise_seed"] = secrets.randbits(48)
+    graph["146"]["inputs"]["value"] = True
+    graph["144"]["inputs"]["value"] = 4
+    graph["130"]["inputs"]["audio"] = ["dc_audio", 0]
+    graph["92"]["inputs"].update({"filename_prefix": "video/dc_" + ticket, "format": "mp4",
+                                    "format.codec": "h264", "codec": "h264"})
+    return graph
+
+
+def video(folder, mode, direction):
+    source = folder / "video"
+    audio = folder / "audio"
+    seconds = duration(source)
+    if not (0 < seconds <= 120) or (mode == "h3" and not 5 <= seconds <= 15.15):
+        raise BadMedia("length")
+    if duration(audio) > seconds + .05:
+        raise BadMedia("length")
+    track = folder / "track.wav"
+    ff("-protocol_whitelist", "file", "-i", audio, "-vn", "-af", "apad", "-t", seconds, "-ar", 32000, "-ac", 2, track)
+    if mode == "h3":
+        token = folder.name
+        movie = COMFY / "input" / (token + ".mp4")
+        sound = movie.with_suffix(".wav")
+        try:
+            meta = ff("-protocol_whitelist", "file", "-i", source, "-an", "-vf",
+                      "fps=24,scale=960:960:force_original_aspect_ratio=decrease:force_divisible_by=2",
+                      "-t", seconds, "-pix_fmt", "yuv420p", "-c:v", "libx264", "-crf", 16, movie)
+            match = re.search(r"Video: h264[^\n]*?, (\d+)x(\d+)\b", meta.split("Output #")[-1])
+            if not match:
+                raise BadMedia("media")
+            w, h = map(int, match.groups())
+            width, height = 32 * round(w / 32), 32 * round(h / 32)
+            if min(width, height) < 192:
+                raise BadMedia("media")
+            shutil.copyfile(track, sound)
+            submit(workflow(token, seconds, width, height, direction))
+            source = next((COMFY / "output/video").glob("dc_" + token + "*.mp4"))
+        finally:
+            movie.unlink(missing_ok=True)
+            sound.unlink(missing_ok=True)
+    result = folder / "final.mp4"
+    ff("-protocol_whitelist", "file", "-i", source, "-i", track, "-map", "0:v:0", "-map", "1:a:0",
+       "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-t", seconds, "-movflags", "+faststart", result)
+    if mode == "h3":
+        source.unlink()
+    return result

@@ -78,7 +78,8 @@ class VideoRendering
         $run = Run::active()->where('kind', 'video')
             ->whereHas('project', fn ($q) => $q->where('user_id', $user->id))->first();
 
-        return ['busy' => (bool) $run, 'video' => $run?->project->third_party ? $this->present($run) : null];
+        return ['busy' => $run !== null || \App\Models\VoiceJob::videoBusy($user->id),
+            'video' => $run?->project->third_party ? $this->present($run) : null];
     }
 
     public function action(User $user, int $id, string $action): array

@@ -15,7 +15,8 @@ class LocalStudioQueue
 
     public function videoBusy(int $userId): bool
     {
-        return Generation::active()->where('kind', 'video')->whereHas('project', fn ($q) => $q->where('user_id', $userId))->exists();
+        return \App\Models\VoiceJob::videoBusy($userId)
+            || Generation::active()->where('kind', 'video')->whereHas('project', fn ($q) => $q->where('user_id', $userId))->exists();
     }
 
     public function generate(Project $project, array $payload, bool $videoOnly = false)

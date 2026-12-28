@@ -2,6 +2,7 @@
 
     use App\Http\Controllers\VideoApiController;
     use App\Http\Controllers\VideoMcpController;
+    use App\Http\Controllers\VoiceWorkerController;
     use App\Http\Middleware\RenderKey;
     use Illuminate\Http\Request;
 	use Illuminate\Support\Facades\Route;
@@ -31,4 +32,10 @@ Route::middleware(RenderKey::class)->prefix('render/v1')->group(function () {
     Route::post('videos/{id}/{action}', [VideoApiController::class, 'action'])
         ->whereNumber('id')->whereIn('action', ['cancel', 'resume']);
     Route::get('videos/{id}/download', [VideoApiController::class, 'download'])->whereNumber('id')->name('render.download');
+});
+
+Route::prefix('voice-worker')->controller(VoiceWorkerController::class)->group(function () {
+    Route::post('claim', 'claim');
+    Route::get('{id}/{key}', 'input')->whereNumber('id');
+    Route::post('{id}', 'update')->whereNumber('id');
 });
