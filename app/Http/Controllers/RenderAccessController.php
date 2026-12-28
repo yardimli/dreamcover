@@ -11,7 +11,7 @@ class RenderAccessController extends Controller
     {
         $request->validate(['enabled' => 'required|boolean']);
         $enabled = $request->boolean('enabled');
-        $user->forceFill(['render_enabled' => $enabled] + ($enabled ? [] : ['render_key_hash' => null]))->save();
+        $user->forceFill(['render_enabled' => $enabled] + ($enabled ? [] : ['render_key_hash' => null, 'render_voices' => false]))->save();
 
         return back()->with('status', $user->name.($enabled ? ' can now create a rendering key.' : ' no longer has third-party rendering access.'));
     }
@@ -26,7 +26,8 @@ class RenderAccessController extends Controller
         abort_unless(config('local-studio.enabled') && $request->user()->render_enabled && !session('impersonator_id'), 403);
         $key = $request->isMethod('delete') ? null : 'dcv_'.bin2hex(random_bytes(32));
         User::whereKey($request->user()->id)->where('render_enabled', true)
-            ->update(['render_key_hash' => $key ? hash('sha256', $key) : null]);
+            ->update(['render_key_hash' => $key ? hash('sha256', $key) : null,
+                'render_voices' => $key && config('voice.enabled') && $request->boolean('voices')]);
         $request->user()->refresh();
         abort_unless($request->user()->render_enabled, 403);
 

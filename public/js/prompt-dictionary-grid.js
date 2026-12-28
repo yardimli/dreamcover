@@ -45,15 +45,20 @@ document.addEventListener('DOMContentLoaded', function () {
 				addBtn.classList.add('d-none');
 				return;
 			}
+			const escapeText = value => {
+				const span = document.createElement("span");
+				span.textContent = value;
+				return span.innerHTML;
+			};
 			let html = '<ul class="list-group">';
 			entries.forEach(entry => {
-				const categoryBadge = entry.word_category ? `<span class="badge bg-secondary">${entry.word_category}</span>` : '';
+				const categoryBadge = entry.word_category ? `<span class="badge bg-secondary">${escapeText(entry.word_category)}</span>` : '';
 				html += `<li class="list-group-item">
 					<div class="d-flex justify-content-between align-items-center">
-						<h6 class="mb-1">${entry.name || '<em>No Name Provided</em>'}</h6>
+						<h6 class="mb-1">${escapeText(entry.name) || '<em>No Name Provided</em>'}</h6>
 						${categoryBadge}
 					</div>
-					<p class="mb-0 small">${entry.description || '<em>No Description Provided</em>'}</p>
+					<p class="mb-0 small">${escapeText(entry.description) || '<em>No Description Provided</em>'}</p>
 				</li>`;
 			});
 			html += '</ul>';
@@ -108,7 +113,7 @@ document.addEventListener('DOMContentLoaded', function () {
 					generatedEntriesCache = data.entries;
 					renderPreview(data.entries);
 				} else {
-					previewArea.innerHTML = `<p class="text-danger">An error occurred: ${data.message || 'Unknown error'}</p>`;
+					previewArea.textContent = `An error occurred: ${data.message || 'Unknown error'}`;
 				}
 			} catch (error) {
 				console.error('Generate entries error:', error);

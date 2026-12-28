@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\VideoRendering;
+use App\Services\VoiceRendering;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -43,8 +44,8 @@ class VideoMcpController extends Controller
             $result = [
                 'protocolVersion' => in_array($requested, self::VERSIONS, true) ? $requested : self::VERSIONS[0],
                 'capabilities' => ['tools' => (object) []],
-                'serverInfo' => ['name' => 'dreamcover-video', 'version' => '1.0.0'],
-                'instructions' => 'Check video_status before submitting. Wait for finished=true before the next video. Use your bearer key for downloads.',
+                'serverInfo' => ['name' => 'dreamcover-video', 'version' => '1.1.0'],
+                'instructions' => 'Check video_status before submitting. Wait for finished=true before the next video. For voice-enabled keys use voice_catalog, render_speech, voice_status then dub_video. Use your bearer key for downloads.',
             ];
         } elseif ($method === 'ping') {
             $result = (object) [];
@@ -68,11 +69,12 @@ class VideoMcpController extends Controller
                     'video_status' => $videos->status($user, $args['id'] ?? null),
                     'cancel_video' => $videos->action($user, $args['id'], 'cancel'),
                     'resume_video' => $videos->action($user, $args['id'], 'resume'),
+                    default => app(VoiceRendering::class)->call($user, $name, $args),
                 };
                 $result = ['content' => [['type' => 'text', 'text' => json_encode($value, JSON_THROW_ON_ERROR)]],
                     'structuredContent' => $value, 'isError' => false];
             } catch (ValidationException|HttpExceptionInterface|ModelNotFoundException $e) {
-                $message = $e instanceof ModelNotFoundException ? 'Video not found.' : ($e->getMessage() ?: 'Invalid video operation.');
+                $message = $e instanceof ModelNotFoundException ? 'Resource not found.' : ($e->getMessage() ?: 'Invalid video operation.');
                 $result = ['isError' => true, 'content' => [['type' => 'text', 'text' => $message]]];
             }
         } else {
@@ -103,6 +105,27 @@ class VideoMcpController extends Controller
         $add('video_status', 'Omit id to check your slot. With id, poll every 10 seconds for progress and the authenticated MP4 URL.', ['id' => $id]);
         $add('cancel_video', 'Request cancellation. Wait for a terminal status before submitting again.', ['id' => $id], ['id']);
         $add('resume_video', 'Resume a paused transfer without starting another video.', ['id' => $id], ['id']);
+
+        if (VoiceRendering::allowed(request()->user())) {
+            $text = ['type' => 'string'];
+            $base = ['request_id' => $text + ['format' => 'uuid'], 'name' => $text];
+            $add('voice_catalog', 'Check worker, active voice job, languages, speakers and private voice IDs.');
+            $add('create_voice', 'Save a permitted WAV, MP3 or FLAC sample (3-30s, 12 MiB). Require explicit permission to clone. Returns voice.',
+                $base + ['base64' => $text, 'transcript' => $text, 'consent' => ['type' => 'boolean', 'const' => true]],
+                ['request_id', 'name', 'base64', 'transcript', 'consent']);
+            $add('render_speech', 'Queue a script using catalog voices. Pause is silence in seconds before each line.', $base + [
+                'language' => $text + ['enum' => config('voice.languages')],
+                'lines' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 12, 'items' => [
+                    'type' => 'object', 'additionalProperties' => false, 'required' => ['voice', 'text', 'pause'],
+                    'properties' => ['voice' => $text, 'text' => $text + ['maxLength' => 350],
+                        'pause' => ['type' => 'number', 'minimum' => 0, 'maximum' => 15]],
+                ]],
+            ], ['request_id', 'name', 'language', 'lines']);
+            $add('dub_video', 'Combine completed render_video and render_speech IDs. dub replaces audio, h3 regenerates visuals with approximate mouth motion.',
+                $base + ['video_id' => $id, 'track_id' => $id, 'mode' => $text + ['enum' => ['dub', 'h3']], 'direction' => $text],
+                ['request_id', 'name', 'mode', 'video_id', 'track_id']);
+            $add('voice_status', 'Poll a speech or dubbing job every 10s for status and authenticated download URL.', ['id' => $id], ['id']);
+        }
 
         return $tools;
     }

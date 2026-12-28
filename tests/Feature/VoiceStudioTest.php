@@ -20,7 +20,8 @@ class VoiceStudioTest extends TestCase
         parent::setUp();
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         foreach (['2014_10_12_000000_create_users_table', '2026_12_15_120000_create_local_studio',
-            '2026_12_28_000002_create_voice_studio'] as $name) {
+            '2026_12_28_000001_add_video_render_access', '2026_12_28_000002_create_voice_studio',
+            '2026_12_28_000003_add_voice_api_access'] as $name) {
             (require database_path("migrations/$name.php"))->up();
         }
         DB::statement('create table prompts (id integer, generation_type text, render_status integer, user_id integer)');

@@ -22,7 +22,8 @@ class VideoRenderingTest extends TestCase
         parent::setUp();
         $this->assertSame(':memory:', DB::connection()->getDatabaseName());
         foreach (['2014_10_12_000000_create_users_table', '2026_08_30_000000_add_is_admin_to_users_table',
-            '2026_12_15_120000_create_local_studio', '2026_12_28_000001_add_video_render_access'] as $name) {
+            '2026_12_15_120000_create_local_studio', '2026_12_28_000001_add_video_render_access',
+            '2026_12_28_000002_create_voice_studio', '2026_12_28_000003_add_voice_api_access'] as $name) {
             (require database_path("migrations/$name.php"))->up();
         }
         DB::statement('create table prompts (id integer, generation_type text, render_status integer, user_id integer, filename text, model text, upscale_status integer, notes text)');
@@ -172,5 +173,48 @@ class VideoRenderingTest extends TestCase
         $this->getJson(self::API.'/queue')->assertExactJson(['busy' => true, 'video' => null]);
         $this->getJson(self::API.'/videos/'.Run::first()->id)->assertNotFound();
         $this->postJson(self::API.'/videos', $this->payload($first))->assertConflict();
+    }
+
+    public function test_voice_scope_sample_script_and_video(): void
+    {
+        config(['voice.enabled' => true]);
+        cache()->put('voice-worker-online', true);
+        $user = $this->connect();
+        $api = self::API.'/voice';
+        $this->getJson("$api/catalog")->assertForbidden();
+        $user->forceFill(['render_voices' => true])->save();
+        $this->postJson(self::API.'/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertJsonCount(11, 'result.tools');
+        $audio = 'RIFF'.pack('V', 96036).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16).'data'.pack('V', 96000).str_repeat("\0", 96000);
+        $input = ['request_id' => (string) Str::uuid(), 'name' => 'Alex', 'transcript' => 'Private example', 'base64' => base64_encode($audio)];
+        $this->tool('create_voice', $input)->assertJsonPath('result.isError', true);
+        $this->tool('create_voice', $input + ['consent' => true])->assertJsonPath('result.structuredContent.voice', 'sample_1');
+        $this->postJson("$api/profiles", $input + ['consent' => true])->assertJsonPath('voice', 'sample_1');
+        $this->tool('voice_catalog')->assertJsonPath('result.structuredContent.profiles.0.voice', 'sample_1')->assertDontSee('Private example');
+        $script = ['name' => 'Clip', 'request_id' => (string) Str::uuid(), 'language' => 'English',
+            'lines' => [['voice' => 'sample_1', 'text' => 'Hello', 'pause' => 0]]];
+        $this->tool('render_speech', $script)->assertJsonPath('result.structuredContent.id', 1);
+        $this->postJson("$api/speech", $script)->assertJsonPath('id', 1);
+        $this->getJson("$api/jobs/1/download")->assertConflict();
+        Storage::disk('local')->put('track.wav', $audio);
+        \App\Models\VoiceJob::first()->update(['status' => 'completed', 'result' => 'track.wav']);
+        $this->tool('voice_status', ['id' => 1])->assertJsonPath('result.structuredContent.finished', true);
+        $this->get("$api/jobs/1/download")->assertDownload('voice-1.wav');
+        $first = $this->upload();
+        $id = $this->postJson(self::API.'/videos', $this->payload($first))->assertStatus(202)->json('id');
+        $run = Run::findOrFail($id);
+        $tmp = tmpfile();
+        fwrite($tmp, '0000ftypmp42');
+        app(LocalStudioFiles::class)->store($run->project, stream_get_meta_data($tmp)['uri'], 'video', 'movie', $run);
+        $dub = ['name' => 'Dub', 'request_id' => (string) Str::uuid(), 'video_id' => $id, 'track_id' => 1, 'mode' => 'h3'];
+        $this->tool('dub_video', $dub)->assertJsonPath('result.structuredContent.id', 2);
+        $this->postJson("$api/dub", $dub)->assertJsonPath('id', 2);
+        $this->getJson(self::API.'/queue')->assertJsonPath('busy', true);
+        $this->postJson(self::API.'/videos', $this->payload($first))->assertConflict();
+        $this->connect()->forceFill(['render_voices' => true])->save();
+        $this->getJson("$api/jobs/1/download")->assertNotFound();
+        $this->getJson("$api/jobs/2")->assertNotFound();
+        $this->postJson("$api/dub", $dub)->assertNotFound();
+        $this->postJson("$api/speech", $script)->assertNotFound();
     }
 }

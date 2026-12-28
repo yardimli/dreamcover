@@ -22,6 +22,7 @@
                 <a class="hover:underline" href="{{ route('render.guide') }}#connect">Connect an MCP agent</a>
                 <a class="hover:underline" href="{{ route('render.guide') }}#key">Manage rendering key</a>
                 <a class="hover:underline" href="{{ route('render.guide') }}#first-video">Try your first video</a>
+                <a class="hover:underline" href="{{ route('render.guide') }}#voices">Add voices with MCP</a>
                 <a class="hover:underline" href="{{ route('render.guide') }}#api">HTTP API reference</a>
             </nav>
         </section>

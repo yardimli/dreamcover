@@ -47,6 +47,9 @@ Uploads and results appear in the user's **Third-party rendering** project in Lo
 
 ### Voice Studio
 
+Use the [agent skill](public/skills/dreamcover-rendering/SKILL.md) and [live voice examples](https://dreamcover.art/rendering#voices). Run the voice API migration and enable Voice Studio before creating a voice-enabled key. Older keys keep video-only permissions. A voice-enabled agent can use all saved profiles without receiving recordings or transcripts. Use `voice_catalog`, optionally `create_voice` with explicit consent, then `render_speech`. Poll `voice_status` and pass the completed speech ID and an API video ID to `dub_video`. Poll the new job with `voice_status` and download with the same bearer key.
+
+
 Open **Create → Voice Studio** to audition Qwen3-TTS voices, save recordings you have permission to clone and script multi-speaker dialogue. Download a WAV, replace an MP4 soundtrack or use experimental MiniMax H3 video generation to animate speech. The original video stays intact. See the [Windows worker and setup guide](voice/README.md).
 
 ### Vector Studio

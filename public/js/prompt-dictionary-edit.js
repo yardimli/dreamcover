@@ -621,8 +621,8 @@ document.addEventListener('DOMContentLoaded', function () {
 						const promptTextarea = card.querySelector('.image-prompt-textarea');
 						promptTextarea.dataset.initialValue = promptTextarea.value;
 						imagePreview.style.cursor = 'pointer';
-						imagePreview.dataset.bsToggle = 'modal';
-						imagePreview.dataset.bsTarget = '#imageDetailModal';
+						imagePreview.dataset.uiToggle = 'modal';
+						imagePreview.dataset.uiTarget = '#imageDetailModal';
 						imagePreview.dataset.imageUrl = statusData.preview_url || statusData.filename;
 						imagePreview.dataset.promptId = statusData.prompt_id;
 						return;

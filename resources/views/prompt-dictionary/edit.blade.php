@@ -2,15 +2,15 @@
 
 @section('content')
 	<div class="container py-4" style="padding-bottom: 100px;">
-		<div class="d-flex justify-content-between align-items-center mb-4">
+		<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
 			<div>
-				<h1>{{ $entry->exists ? 'Edit' : 'Create' }} Dictionary Entry</h1>
+				<h1 class="text-3xl font-bold tracking-tight">{{ $entry->exists ? 'Edit' : 'Create' }} Dictionary Entry</h1>
 				<p class="text-muted">
-					Fill out the details for your dictionary entry. <a href="{{ route('prompt-dictionary.index') }}">Return to Grid View</a>.
+					Fill out the details for your dictionary entry. <a class="underline" href="{{ route('prompt-dictionary.index') }}">Return to Grid View</a>.
 				</p>
 			</div>
 		</div>
-		
+
 		@if(session('success'))
 			<div class="alert alert-success">
 				{{ session('success') }}
@@ -21,7 +21,7 @@
 				{{ session('error') }}
 			</div>
 		@endif
-		
+
 		<form action="{{ route('prompt-dictionary.update') }}" method="POST">
 			@csrf
 			<div id="dictionary-entries-container"> {{-- This ID is kept for JS event delegation --}}
@@ -30,7 +30,7 @@
 						<input type="hidden" name="id" value="{{ $entry->id }}">
 						<div class="row">
 							<div class="col-md-8">
-								{{-- START MODIFICATION: Added row for name and category --}}
+
 								<div class="row">
 									<div class="col-md-6">
 										<div class="mb-3">
@@ -50,7 +50,7 @@
 										</div>
 									</div>
 								</div>
-								{{-- END MODIFICATION --}}
+
 								<div class="mb-3">
 									<label class="form-label">Description</label>
 									<textarea name="description" class="form-control asset-description" rows="5">{{ old('description', $entry->description) }}</textarea>
@@ -74,8 +74,8 @@
 							</div>
 							<div class="col-md-4">
 								<div class="image-upload-container mb-2 position-relative" style="min-height: 150px; border: 2px dashed #ccc; padding: 10px; text-align: center;">
-									<img src="{{ $entry->image_path ? \App\Support\ImageUrl::preview($entry->image_path) : 'https://via.placeholder.com/200' }}"
-									     class="asset-image-preview"
+									<img src="{{ $entry->image_path ? \App\Support\ImageUrl::preview($entry->image_path) : asset('dictionary-placeholder.svg') }}"
+									     class="asset-image-preview mx-auto max-h-80" alt="Entry preview"
 									     style="max-width: 100%; object-fit: contain; {{ $entry->image_path ? 'cursor: pointer;' : '' }}"
 									     @if($entry->image_path && isset($entry->prompt_data))
 										     data-ui-toggle="modal"
@@ -84,7 +84,7 @@
 									     data-prompt-id="{{ $entry->prompt_data->id }}"
 										@endif
 									>
-									<div class="spinner-overlay d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center" style="background-color: rgba(var(--bs-body-color-rgb), 0.5);">
+									<div class="spinner-overlay d-none position-absolute top-0 start-0 w-100 h-100 d-flex flex-column justify-content-center align-items-center" style="background-color: rgb(15 23 42 / .65);">
 										<div class="spinner-border text-light" role="status"><span class="visually-hidden">Loading...</span></div>
 										<div class="mt-2 text-light">Generating...</div>
 									</div>
@@ -96,32 +96,32 @@
 					</div>
 				</div>
 			</div>
-			
-			<div class="fixed-save-bar">
+
+			<div class="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white py-3 shadow-lg dark:border-slate-700 dark:bg-slate-900">
 				<div class="container">
-					{{-- START MODIFICATION: Added delete button and flex layout --}}
-					<div class="d-flex justify-content-end align-items-center">
+
+					<div class="flex flex-wrap items-center justify-end gap-2">
 						@if($entry->exists)
-							<button type="button" class="btn btn-danger me-3" data-ui-toggle="modal" data-ui-target="#deleteEntryModal">
+							<button type="button" class="btn btn-danger" data-ui-toggle="modal" data-ui-target="#deleteEntryModal">
 								<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-trash me-1" viewBox="0 0 16 16"><path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/><path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/></svg>
 								Delete Entry
 							</button>
 						@endif
 						<button type="submit" class="btn btn-success btn-lg">Save Changes</button>
 					</div>
-					{{-- END MODIFICATION --}}
+
 				</div>
 			</div>
 		</form>
 	</div>
-	
+
 	{{-- Modals --}}
 	@include('story.partials.cropper-modal')
 	@include('story.partials.history-modal')
 	@include('story.partials.modals.generate-prompt-modal', ['models' => $models])
 	@include('story.partials.modals.draw-with-ai-modal', ['imageModels' => $imageModels])
 	@include('story.partials.modals.image-detail-modal')
-	
+
 	{{-- Rewrite Description Modal (specific for this page) --}}
 	<div class="modal fade" id="rewriteAssetDescriptionModal" tabindex="-1" aria-labelledby="rewriteAssetDescriptionModalLabel" aria-hidden="true">
 		<div class="modal-dialog modal-lg">
@@ -171,8 +171,7 @@
 			</div>
 		</div>
 	</div>
-	
-	{{-- START MODIFICATION: Added delete confirmation modal --}}
+
 	@if($entry->exists)
 		<div class="modal fade" id="deleteEntryModal" tabindex="-1" aria-labelledby="deleteEntryModalLabel" aria-hidden="true">
 			<div class="modal-dialog">
@@ -196,7 +195,7 @@
 			</div>
 		</div>
 	@endif
-	{{-- END MODIFICATION --}}
+
 @endsection
 
 @section('styles')
@@ -204,27 +203,16 @@
 	<style>
       .history-image-card { cursor: pointer; border: 2px solid transparent; }
       .history-image-card img { width: 100%; height: 150px; object-fit: cover; }
-      .fixed-save-bar {
-          position: fixed;
-          bottom: 0;
-          left: 0;
-          width: 100%;
-          padding: 1rem;
-          background-color: var(--bs-body-bg);
-          border-top: 1px solid var(--bs-border-color);
-          box-shadow: 0 -4px 10px rgba(0, 0, 0, 0.05);
-          z-index: 1030;
-      }
 	</style>
 @endsection
 
 @section('scripts')
 	<script src="{{asset('vendor/cropperjs/1.6.1/cropper.min.js')}}"></script>
-	{{-- START MODIFICATION: Pass prompt templates to JS and use the correct script file. --}}
+
 	<script>
 		// Pass prompt templates from PHP to JavaScript
 		window.promptTemplates = @json($promptTemplates ?? []);
 	</script>
 	<script src="{{ asset('js/prompt-dictionary-edit.js') }}?v={{ filemtime(public_path('js/prompt-dictionary-edit.js')) }}"></script>
-	{{-- END MODIFICATION --}}
+
 @endsection

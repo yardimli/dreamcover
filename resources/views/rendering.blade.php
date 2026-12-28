@@ -29,6 +29,10 @@
             <p class="text-sm">Anyone with the key can upload frames, render, cancel and download videos in your Third-party rendering project. Store it in your clientâ€™s secret settings. Keep it out of URLs and chat messages.</p>
             <div class="flex flex-wrap gap-3">
                 <form method="POST" action="{{ route('render.key') }}">@csrf
+                    @if(config('voice.enabled'))
+                        <p class="mb-2 text-sm">Current voice access is {{ auth()->user()->render_voices ? 'enabled' : 'off' }}.</p>
+                        <label class="mb-4 block"><input type="checkbox" name="voices" value="1"> Allow the new key to list and use all my saved voices, add voices, generate speech and dub API videos</label>
+                    @endif
                     <button class="rounded-lg bg-dream-600 px-4 py-2 font-semibold text-white">{{ auth()->user()->render_key_hash ? 'Replace key' : 'Create key' }}</button>
                 </form>
                 @if(auth()->user()->render_key_hash)
@@ -63,6 +67,19 @@
         <p>Start with <code>video_status</code> without an ID. If busy, wait. Use <code>video_catalog</code> to choose an engine and its parameters. Use <code>upload_frame</code> with raw base64 image data, then <code>render_video</code> with the returned frame ID.</p>
         <p>Save the video ID and call <code>video_status</code> with it every 10 seconds until <code>finished</code> is true. Fetch <code>download_url</code> with the same header. Use <code>resume_video</code> for paused transfers or <code>cancel_video</code> to request cancellation. Wait for confirmation before submitting another video.</p>
     </section>
+    <section id="voices" class="scroll-mt-24 space-y-4">
+        <h2 class="text-xl font-semibold">Give your video a voice</h2>
+        <a class="font-semibold underline" download href="{{ asset('skills/dreamcover-rendering/SKILL.md') }}">Download the DreamCover agent skill (SKILL.md)</a>
+        <p>Check voice access when creating or replacing your key, update your client and reconnect. Existing keys are video-only by default. Use <code>voice_catalog</code> to check the worker and choose a preset or a saved voice from <a class="underline" href="{{ route('voice.index') }}">Voice Studio</a>.</p>
+        <p>To add a voice with permission, call <code>create_voice</code> with a fresh UUID as <code>request_id</code>, name, exact transcript, <code>consent: true</code> and raw <code>base64</code> of a 3–30 second WAV, MP3 or FLAC up to 12 MiB. Use the returned voice ID in place of Aiden below.</p>
+        <p>Call <code>render_speech</code> with up to 12 lines. Pause sets silence before each line in seconds. Generate a fresh UUID per submission and reuse it for identical retries.</p>
+        <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm text-white">{"request_id":"176f88ee-c197-445e-b409-05910bbaf623","name":"Greeting",
+ "language":"English","lines":[{"voice":"Aiden","text":"Hello there!","pause":0.5}]}</pre>
+        <p>Poll <code>voice_status</code> with the speech ID every 10 seconds. Check the completed WAV fits your video. When the queue is free, call <code>dub_video</code> using your completed API video ID and speech ID.</p>
+        <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm text-white">{"request_id":"ffce494b-222d-406e-86b1-10706b90387c","name":"Greeting video",
+ "video_id":42,"track_id":7,"mode":"h3","direction":"The boy on the left speaks."}</pre>
+        <p>Use <code>dub</code> to preserve frames and replace audio (up to two minutes). <code>h3</code> regenerates the scene (5–15 seconds) and can change faces and motion. Lip timing is approximate. Poll <code>voice_status</code> with the new ID, then download the completed MP4 using your key.</p>
+    </section>
     <section id="api" class="scroll-mt-24 space-y-4">
         <h2 class="text-xl font-semibold">Plain HTTP API</h2>
         <p>Use the paths below relative to the API base. Send JSON unless uploading a file. All requests require the bearer header.</p>
@@ -71,6 +88,12 @@
                 <thead><tr><th class="py-3">Request</th><th>Purpose</th></tr></thead>
                 <tbody>
                 @foreach([
+                    'GET /voice/catalog' => 'List voices, languages, worker and queue status.',
+                    'POST /voice/profiles' => 'Create a voice with consent. Accepts multipart sample instead of base64.',
+                    'POST /voice/speech' => 'Queue a script using the render_speech example.',
+                    'POST /voice/dub' => 'Queue a new MP4 using the dub_video example.',
+                    'GET /voice/jobs/{id}' => 'Check a speech or dub job.',
+                    'GET /voice/jobs/{id}/download' => 'Fetch a completed WAV or MP4.',
                     'GET /queue' => 'Check busy and the current third-party video.',
                     'GET /catalog' => 'Read videos, engine versions and parameter ranges.',
                     'POST /frames' => 'Send multipart image or JSON base64. PNG, JPEG or WebP up to 20 MiB. Returns frame_id.',

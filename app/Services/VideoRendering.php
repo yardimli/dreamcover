@@ -89,12 +89,16 @@ class VideoRendering
         return $this->present($this->queue->action($run->project, $id, $action));
     }
 
-    public function download(User $user, int $id)
+    public function completedAsset(User $user, int $id)
     {
         $run = $this->find($user, $id);
         abort_unless($run->status === 'completed', 409, 'Video is not ready.');
-        $asset = $run->project->assets()->where('generation_id', $id)->where('kind', 'video')->firstOrFail();
+        return $run->project->assets()->where('generation_id', $id)->where('kind', 'video')->firstOrFail();
+    }
 
+    public function download(User $user, int $id)
+    {
+        $asset = $this->completedAsset($user, $id);
         return response()->download($asset->file(), "video-$id.mp4", ['Content-Type' => 'video/mp4']);
     }
 
