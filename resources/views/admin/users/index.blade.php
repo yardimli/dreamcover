@@ -22,7 +22,7 @@
     <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="overflow-x-auto">
             <table class="w-full min-w-[840px] text-left text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-800/70 dark:text-slate-400"><tr><th class="px-5 py-4">User</th><th class="px-4 py-4">Role</th><th class="px-4 py-4 text-right">Prompts</th><th class="px-4 py-4 text-right">Images</th><th class="px-4 py-4 text-right">Stories</th><th class="px-4 py-4 text-right">Dictionary</th><th class="px-5 py-4">Last generation</th><th class="px-5 py-4"></th></tr></thead>
+                <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-500 dark:bg-slate-800/70 dark:text-slate-400"><tr><th class="px-5 py-4">User</th><th class="px-4 py-4">Role</th><th class="px-4 py-4 text-right">Prompts</th><th class="px-4 py-4 text-right">Images</th><th class="px-4 py-4 text-right">Stories</th><th class="px-4 py-4 text-right">Dictionary</th><th class="px-5 py-4">Last generation</th><th class="px-4 py-4">Third-party rendering</th><th class="px-5 py-4"></th></tr></thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                     @foreach($users as $user)
                         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50">
@@ -30,6 +30,15 @@
                             <td class="px-4 py-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $user->is_admin ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' }}">{{ $user->is_admin ? 'Admin' : 'Member' }}</span></td>
                             <td class="px-4 py-4 text-right tabular-nums">{{ number_format($user->prompts_count) }}</td><td class="px-4 py-4 text-right tabular-nums">{{ number_format($user->images_count) }}</td><td class="px-4 py-4 text-right tabular-nums">{{ number_format($user->stories_count) }}</td><td class="px-4 py-4 text-right tabular-nums">{{ number_format($user->dictionary_entries_count) }}</td>
                             <td class="px-5 py-4 text-xs text-slate-500">{{ $user->last_generation_at ? \Illuminate\Support\Carbon::parse($user->last_generation_at)->diffForHumans() : 'No generations yet' }}</td>
+                            <td class="px-4 py-4">
+                                <form method="POST" action="{{ route('admin.users.rendering', $user) }}">
+                                    @csrf @method('PUT')
+                                    <input type="hidden" name="enabled" value="{{ $user->render_enabled ? 0 : 1 }}">
+                                    <button class="whitespace-nowrap rounded-lg border px-3 py-2 text-xs font-semibold hover:text-dream-600" aria-label="{{ $user->render_enabled ? 'Disable' : 'Allow' }} rendering for {{ $user->name }}">
+                                        {{ $user->render_enabled ? 'Disable & revoke' : 'Allow access' }}
+                                    </button>
+                                </form>
+                            </td>
                             <td class="px-5 py-4">@unless($user->is(auth()->user()))<form action="{{ route('admin.users.impersonate', $user) }}" method="POST">@csrf<button class="whitespace-nowrap rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold hover:border-dream-500 hover:text-dream-600 dark:border-slate-700">Login as user</button></form>@endunless</td>
                         </tr>
                     @endforeach

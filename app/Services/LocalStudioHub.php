@@ -31,6 +31,7 @@ class LocalStudioHub
 
     public function validate(LocalStudioProject $project, array $data): array
     {
+        $rules = [];
         $catalog = $this->catalog();
         $id = $data['engine'];
         $image = $catalog['models'][$id] ?? null;

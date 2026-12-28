@@ -32,6 +32,7 @@
 		protected $hidden = [
 			'password',
 			'remember_token',
+			'render_key_hash',
 		];
 
 		/**

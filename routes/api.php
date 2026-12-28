@@ -1,6 +1,9 @@
 <?php
 
-	use Illuminate\Http\Request;
+    use App\Http\Controllers\VideoApiController;
+    use App\Http\Controllers\VideoMcpController;
+    use App\Http\Middleware\RenderKey;
+    use Illuminate\Http\Request;
 	use Illuminate\Support\Facades\Route;
 
 	/*
@@ -17,3 +20,15 @@
 	Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 		return $request->user();
 	});
+
+Route::middleware(RenderKey::class)->prefix('render/v1')->group(function () {
+    Route::post('mcp', VideoMcpController::class)->name('render.mcp');
+    Route::get('catalog', [VideoApiController::class, 'catalog'])->name('render.catalog');
+    Route::post('frames', [VideoApiController::class, 'upload']);
+    Route::post('videos', [VideoApiController::class, 'submit']);
+    Route::get('queue', [VideoApiController::class, 'status']);
+    Route::get('videos/{id}', [VideoApiController::class, 'status'])->whereNumber('id');
+    Route::post('videos/{id}/{action}', [VideoApiController::class, 'action'])
+        ->whereNumber('id')->whereIn('action', ['cancel', 'resume']);
+    Route::get('videos/{id}/download', [VideoApiController::class, 'download'])->whereNumber('id')->name('render.download');
+});

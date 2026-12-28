@@ -19,6 +19,7 @@
 	use App\Http\Controllers\PhotoshopController;
 	use App\Http\Controllers\PhotoshopGenAiController;
 	use App\Http\Controllers\QuizController;
+	use App\Http\Controllers\RenderAccessController;
 	use App\Http\Controllers\RenderQueueController;
 	use App\Http\Controllers\StoryController;
 	use App\Http\Controllers\StoryImageController;
@@ -41,6 +42,13 @@
 	Route::get('/', function () {
 		return view('welcome');
 	});
+
+    Route::get('/rendering', [RenderAccessController::class, 'guide'])->name('render.guide');
+    Route::get('/rendering/connect', [RenderAccessController::class, 'guide'])->middleware('auth')->name('render.connect');
+    Route::match(['post', 'delete'], '/rendering/key', [RenderAccessController::class, 'key'])
+        ->middleware(['auth', 'throttle:10,1'])->name('render.key');
+    Route::put('/admin/users/{user}/rendering', [RenderAccessController::class, 'permission'])
+        ->middleware(['auth', 'admin'])->name('admin.users.rendering');
 
 	Auth::routes(['register' => false]);
 

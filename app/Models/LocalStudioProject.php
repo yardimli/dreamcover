@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class LocalStudioProject extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = ['user_id', 'name', 'third_party'];
 
     public function assets()
     {

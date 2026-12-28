@@ -26,6 +26,25 @@ Create separate projects for uploads and generated media. Generate batches from 
 
 Track queue position, cancel jobs, preview results, upscale images and download a project ZIP. Each user can have one active video across projects. Local Studio keeps its own assets separate from the main Gallery. OpenRouter prompt assistance and Replicate upscaling can incur provider charges. Sending references to a vision model is opt-in.
 
+### Third-party video rendering
+
+Connect an AI agent or a regular HTTP client to the [Local Studio worker](#run-comfyui-on-a-second-windows-pc). Each account has **one active video** across MCP, HTTP and the browser. A second submission gets a conflict instead of a place in a backlog. Other users can submit their own videos to the shared ComfyUI worker.
+
+1. Deploy the application with Local Studio enabled, run `php artisan migrate`, rebuild the frontend with `npm run build` and restart the Local Studio queue worker. Serve DreamCover over HTTPS and forward the Authorization header. Allow enough request space for base64 uploads (at least 28 MiB for a 20 MiB frame, plus overhead).
+2. In **Admin → Users & stats**, select **Allow access** for each approved account. Access starts disabled. **Disable & revoke** invalidates the current key. Already submitted jobs continue.
+3. Open **Create → Third-party rendering** or visit `/rendering` on your DreamCover site. Sign in and create a key. Copy it once into the client's secret store. Replacing it disconnects all clients using the old key.
+4. Give the agent the public `/rendering` URL for instructions. Configure the key as `Authorization: Bearer <rendering-key>` for the endpoints below. Keep your login password and VSG relay token private.
+
+| Interface | Path on your DreamCover host |
+| --- | --- |
+| Public guide and key management | `/rendering` |
+| [MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) with a custom bearer header | `/api/render/v1/mcp` |
+| Plain HTTP API | `/api/render/v1` |
+
+Start with `video_status` (no ID) or `GET /queue`. Use `video_catalog` to choose an engine, `upload_frame` to supply the first frame, and `render_video` to submit one prompt. Save the ID and poll `video_status` every 10 seconds. Download the completed MP4 using the same bearer header. A paused transfer still occupies the slot. Use `resume_video` or `cancel_video` and wait for a terminal status. Reuse the original request UUID after a network timeout to avoid duplicate renders.
+
+Uploads and results appear in the user's **Third-party rendering** project in Local Studio. The key cannot read other projects. If a browser video is using the slot elsewhere, the queue reports busy without disclosing that video's details. See the public guide for HTTP examples and the tool arguments.
+
 ### Vector Studio
 
 Start with a sample or describe artwork with up to four reference images. Review generated Python before approving it. Edit paths, nodes, fills, strokes, transforms and layer order, then save a version or branch from an earlier one. Export SVG, EPS and PNG, inspect the EPS proof or download a ZIP with source and scene files. Verify S3 backups before clearing local copies.
