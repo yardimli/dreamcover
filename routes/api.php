@@ -2,7 +2,7 @@
 
     use App\Http\Controllers\VideoApiController;
     use App\Http\Controllers\VideoMcpController;
-use App\Http\Controllers\VoiceApiController;
+    use App\Http\Controllers\VoiceApiController;
     use App\Http\Controllers\VoiceWorkerController;
     use App\Http\Middleware\RenderKey;
     use Illuminate\Http\Request;
@@ -27,6 +27,7 @@ Route::middleware(RenderKey::class)->prefix('render/v1')->group(function () {
     Route::get('voice/catalog', VoiceApiController::class)->name('render.voice.catalog');
     Route::post('voice/profiles', VoiceApiController::class)->name('render.voice.profiles');
     Route::post('voice/speech', VoiceApiController::class)->name('render.voice.speech');
+    Route::post('voice/images', VoiceApiController::class)->name('render.voice.images');
     Route::post('voice/dub', VoiceApiController::class)->name('render.voice.dub');
     Route::get('voice/jobs/{id}', VoiceApiController::class)->whereNumber('id')->name('render.voice.status');
     Route::get('voice/jobs/{id}/download', VoiceApiController::class)->whereNumber('id')->name('render.voice.download');

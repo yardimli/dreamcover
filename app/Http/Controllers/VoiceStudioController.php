@@ -74,7 +74,7 @@ class VoiceStudioController extends Controller
             $job = $this->studio()->jobs()->lockForUpdate()->findOrFail($id);
             abort_if($job->status === 'running' && $job->updated_at->gt(now()->subMinutes(5)), 409, 'Wait for the render to finish.');
             $job->delete();
-            return array_filter([$job->result, ...array_intersect_key($job->files, array_flip(['video', 'audio']))]);
+            return array_filter([$job->result, ...array_intersect_key($job->files, array_flip(['video', 'audio', 'frame_0', 'frame_1', 'frame_2', 'frame_3', 'frame_4']))]);
         });
         Storage::disk('local')->delete(array_values($paths));
         return redirect()->route('voice.index')->with('status', 'Removed from your studio.');

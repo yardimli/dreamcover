@@ -106,6 +106,16 @@ class VideoMcpController extends Controller
         $add('cancel_video', 'Request cancellation. Wait for a terminal status before submitting again.', ['id' => $id], ['id']);
         $add('resume_video', 'Resume a paused transfer without starting another video.', ['id' => $id], ['id']);
 
+        if (config('voice.enabled')) {
+            $add('render_with_audio', 'Generate one H3 video with an uploaded opening frame, ordered Picture references and standalone Audio 1 (raw base64 WAV, MP3 or FLAC up to 12 MiB). Poll voice_status with the result id.', [
+                'request_id' => ['type' => 'string', 'format' => 'uuid'], 'name' => ['type' => 'string'],
+                'first' => $id, 'references' => ['type' => 'array', 'items' => $id, 'maxItems' => 4],
+                'prompt' => ['type' => 'string', 'maxLength' => 10000], 'base64' => ['type' => 'string'],
+                'seconds' => ['type' => 'integer', 'minimum' => 5, 'maximum' => 15],
+                'seed' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 9007199254740988],
+            ], ['request_id', 'name', 'first', 'prompt', 'base64', 'seconds']);
+            $add('voice_status', 'Poll a render_with_audio, speech or dubbing job every 10s for status and authenticated download URL.', ['id' => $id], ['id']);
+        }
         if (VoiceRendering::allowed(request()->user())) {
             $text = ['type' => 'string'];
             $base = ['request_id' => $text + ['format' => 'uuid'], 'name' => $text];
@@ -124,7 +134,6 @@ class VideoMcpController extends Controller
             $add('dub_video', 'Combine completed render_video and render_speech IDs. dub replaces audio, h3 regenerates visuals with approximate mouth motion.',
                 $base + ['video_id' => $id, 'track_id' => $id, 'mode' => $text + ['enum' => ['dub', 'h3']], 'direction' => $text],
                 ['request_id', 'name', 'mode', 'video_id', 'track_id']);
-            $add('voice_status', 'Poll a speech or dubbing job every 10s for status and authenticated download URL.', ['id' => $id], ['id']);
         }
 
         return $tools;

@@ -11,7 +11,7 @@ from pathlib import Path
 import requests
 from dotenv import load_dotenv
 load_dotenv(Path(__file__).with_name(".env"))
-from render import BadMedia, ROOT, speech, video
+from render import BadMedia, ROOT, image_video, speech, video
 
 BASE = os.environ["DREAMCOVER_URL"].rstrip("/") + "/api/voice-worker"
 if not BASE.startswith("https://"):
@@ -47,7 +47,7 @@ def process(job):
     path = str(int(job["id"]))
     try:
         for key in job["inputs"]:
-            if not re.fullmatch(r"video|audio|sample_\d+", key):
+            if not re.fullmatch(r"video|audio|sample_\d+|frame_[0-4]", key):
                 raise ValueError("Unexpected media role")
             with call(path + "/" + key, job, "GET", stream=True) as response, (folder / key).open("wb") as out:
                 for chunk in response.iter_content(1024 * 1024):
@@ -56,6 +56,8 @@ def process(job):
                         raise BadMedia("media")
         if job["mode"] == "speech":
             result = speech(folder, job["data"])
+        elif job["mode"] == "images":
+            result = image_video(folder, job["data"])
         else:
             result = video(folder, job["mode"], job["data"]["direction"])
         for attempt in range(3):

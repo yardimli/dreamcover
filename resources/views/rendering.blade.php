@@ -70,15 +70,18 @@
     <section id="voices" class="scroll-mt-24 space-y-4">
         <h2 class="text-xl font-semibold">Give your video a voice</h2>
         <a class="font-semibold underline" download href="{{ asset('skills/dreamcover-rendering/SKILL.md') }}">Download the DreamCover agent skill (SKILL.md)</a>
+        <h3 class="font-semibold">Start with images and a soundtrack</h3>
+        <p>Use <code>render_with_audio</code> for a new H3 video. A video key is enough. Send a fresh <code>request_id</code>, name, seconds (5-15), first frame ID, up to four ordered reference IDs, prompt and raw <code>base64</code> of a WAV, MP3 or FLAC up to 12 MiB. Use <code>&lt;Picture 1&gt;</code> for the first extra reference and <code>&lt;Audio 1&gt;</code> for the track. Poll <code>voice_status</code> with the returned ID. The track must fit the duration. Mouth timing is approximate.</p>
+        <h3 class="font-semibold">Create speech and dub an existing video</h3>
         <p>Check voice access when creating or replacing your key, update your client and reconnect. Existing keys are video-only by default. Use <code>voice_catalog</code> to check the worker and choose a preset or a saved voice from <a class="underline" href="{{ route('voice.index') }}">Voice Studio</a>.</p>
-        <p>To add a voice with permission, call <code>create_voice</code> with a fresh UUID as <code>request_id</code>, name, exact transcript, <code>consent: true</code> and raw <code>base64</code> of a 3–30 second WAV, MP3 or FLAC up to 12 MiB. Use the returned voice ID in place of Aiden below.</p>
+        <p>To add a voice with permission, call <code>create_voice</code> with a fresh UUID as <code>request_id</code>, name, exact transcript, <code>consent: true</code> and raw <code>base64</code> of a 3-30 second WAV, MP3 or FLAC up to 12 MiB. Use the returned voice ID in place of Aiden below.</p>
         <p>Call <code>render_speech</code> with up to 12 lines. Pause sets silence before each line in seconds. Generate a fresh UUID per submission and reuse it for identical retries.</p>
         <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm text-white">{"request_id":"176f88ee-c197-445e-b409-05910bbaf623","name":"Greeting",
  "language":"English","lines":[{"voice":"Aiden","text":"Hello there!","pause":0.5}]}</pre>
         <p>Poll <code>voice_status</code> with the speech ID every 10 seconds. Check the completed WAV fits your video. When the queue is free, call <code>dub_video</code> using your completed API video ID and speech ID.</p>
         <pre class="overflow-x-auto rounded-xl bg-slate-950 p-4 text-sm text-white">{"request_id":"ffce494b-222d-406e-86b1-10706b90387c","name":"Greeting video",
  "video_id":42,"track_id":7,"mode":"h3","direction":"The boy on the left speaks."}</pre>
-        <p>Use <code>dub</code> to preserve frames and replace audio (up to two minutes). <code>h3</code> regenerates the scene (5–15 seconds) and can change faces and motion. Lip timing is approximate. Poll <code>voice_status</code> with the new ID, then download the completed MP4 using your key.</p>
+        <p>Use <code>dub</code> to preserve frames and replace audio (up to two minutes). <code>h3</code> regenerates the scene (5-15 seconds) and can change faces and motion. Lip timing is approximate. Poll <code>voice_status</code> with the new ID, then download the completed MP4 using your key.</p>
     </section>
     <section id="api" class="scroll-mt-24 space-y-4">
         <h2 class="text-xl font-semibold">Plain HTTP API</h2>
@@ -91,6 +94,7 @@
                     'GET /voice/catalog' => 'List voices, languages, worker and queue status.',
                     'POST /voice/profiles' => 'Create a voice with consent. Accepts multipart sample instead of base64.',
                     'POST /voice/speech' => 'Queue a script using the render_speech example.',
+                    'POST /voice/images' => 'Render images with a soundtrack. Accepts render_with_audio JSON or multipart audio instead of base64.',
                     'POST /voice/dub' => 'Queue a new MP4 using the dub_video example.',
                     'GET /voice/jobs/{id}' => 'Check a speech or dub job.',
                     'GET /voice/jobs/{id}/download' => 'Fetch a completed WAV or MP4.',

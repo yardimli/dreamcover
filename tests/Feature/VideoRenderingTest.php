@@ -184,7 +184,7 @@ class VideoRenderingTest extends TestCase
         $this->getJson("$api/catalog")->assertForbidden();
         $user->forceFill(['render_voices' => true])->save();
         $this->postJson(self::API.'/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
-            ->assertJsonCount(11, 'result.tools');
+            ->assertJsonCount(12, 'result.tools');
         $audio = 'RIFF'.pack('V', 96036).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16).'data'.pack('V', 96000).str_repeat("\0", 96000);
         $input = ['request_id' => (string) Str::uuid(), 'name' => 'Alex', 'transcript' => 'Private example', 'base64' => base64_encode($audio)];
         $this->tool('create_voice', $input)->assertJsonPath('result.isError', true);
@@ -216,5 +216,27 @@ class VideoRenderingTest extends TestCase
         $this->getJson("$api/jobs/2")->assertNotFound();
         $this->postJson("$api/dub", $dub)->assertNotFound();
         $this->postJson("$api/speech", $script)->assertNotFound();
+    }
+
+    public function test_audio_video_uses_only_owned_frames_and_does_not_grant_voice_access(): void
+    {
+        config(['voice.enabled' => true]);
+        cache()->put('voice-worker-online', true);
+        $this->connect();
+        $audio = 'RIFF'.pack('V', 96036).'WAVEfmt '.pack('VvvVVvv', 16, 1, 1, 16000, 32000, 2, 16).'data'.pack('V', 96000).str_repeat("\0", 96000);
+        $args = ['request_id' => (string) Str::uuid(), 'name' => 'Scene', 'seconds' => 10,
+            'first' => $this->upload(), 'references' => [$this->upload(), $this->upload()],
+            'prompt' => 'Use <Audio 1>', 'base64' => base64_encode($audio)];
+        $this->tool('render_with_audio', $args)->assertJsonPath('result.structuredContent.id', 1);
+        $this->postJson(self::API.'/voice/images', $args)->assertJsonPath('id', 1);
+        $this->tool('voice_status', ['id' => 1])->assertJsonPath('result.structuredContent.mode', 'images');
+        $this->getJson(self::API.'/voice/catalog')->assertForbidden();
+        $this->getJson(self::API.'/queue')->assertJsonPath('busy', true);
+        $this->assertSame(['frame_0', 'frame_1', 'frame_2', 'audio'], array_keys(\App\Models\VoiceJob::first()->files));
+        $this->postJson(self::API.'/videos', $this->payload($args['first']))->assertConflict();
+        $this->connect();
+        $this->upload();
+        $this->getJson(self::API.'/voice/jobs/1')->assertNotFound();
+        $this->postJson(self::API.'/voice/images', $args)->assertNotFound();
     }
 }

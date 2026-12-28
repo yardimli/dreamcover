@@ -15,6 +15,10 @@ Direct the owner to https://dreamcover.art/rendering#key to sign in and create a
 2. Read video_catalog for engine, version and parameter requirements. Use upload_frame with raw base64 PNG, JPEG or WebP up to 20 MiB. Use the returned frame_id as first in render_video. Supply prompt, engine, version, parameters and request_id. Use a fresh UUID per operation and reuse it only for identical retries.
 3. Save the returned id. Poll video_status with id every 10 seconds. Use resume_video for a paused transfer. After cancel_video wait for confirmation. Continue only when status is completed.
 
+## Generate directly from images and a soundtrack
+
+For a new H3 video with supplied audio, check video_status and use upload_frame as above. Call render_with_audio (POST /voice/images) with request_id, name, first, references, seconds (5-15), prompt, optional seed and raw base64 in base64. Use WAV, MP3 or FLAC up to 12 MiB that fits the duration. HTTP also accepts multipart audio. In the prompt, <Picture 1> through <Picture 4> refer to extra images in order, excluding the first frame. <Audio 1> is the supplied track. Identify the speaker and timing. Poll voice_status with the returned ID and download the MP4 with the bearer header. This uses the video slot and requires no voice-library permissions. Lip timing is approximate.
+
 ## Create dialogue and use it with video
 
 1. Read voice_catalog. Check online and busy. Choose a speaker or a profile's voice ID. Never infer permission to clone. Require explicit permission for that voice and sample before create_voice. Supply request_id, name, exact transcript, consent true and raw base64 of clean single-speaker WAV, MP3 or FLAC (3–30 seconds, up to 12 MiB). Prefer multipart HTTP with sample for large files. Keep recordings out of chat. Alternatively have the owner save a profile in Voice Studio.

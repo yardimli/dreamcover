@@ -13,6 +13,7 @@ class VoiceApiController extends Controller
             'render.voice.catalog' => 'voice_catalog',
             'render.voice.profiles' => 'create_voice',
             'render.voice.speech' => 'render_speech',
+            'render.voice.images' => 'render_with_audio',
             'render.voice.dub' => 'dub_video',
             'render.voice.status' => 'voice_status',
             'render.voice.download' => 'download',

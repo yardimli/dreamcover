@@ -72,7 +72,13 @@ class VoiceStudio
     public function render(array $input, ?string $uuid = null): VoiceJob
     {
         $speech = ($input['mode'] ?? null) === 'speech';
-        $data = validator($input, ['name' => 'required|string|max:100', 'mode' => 'required|in:speech,dub,h3'] + ($speech ? [
+        $images = $uuid && ($input['mode'] ?? null) === 'images';
+        $rules = $images ? [
+            'first' => 'required|integer|min:1', 'references' => 'sometimes|array|max:4',
+            'references.*' => 'integer|min:1|distinct', 'audio' => 'required|'.self::AUDIO,
+            'prompt' => 'required|string|max:10000', 'seconds' => 'required|integer|min:5|max:15',
+            'seed' => 'sometimes|integer|min:0|max:9007199254740988',
+        ] : ($speech ? [
             'language' => ['required', Rule::in(config('voice.languages'))],
             'lines' => 'required|array|min:1|max:12', 'lines.*' => 'array:voice,text,pause',
             'lines.*.voice' => 'required|string|max:48', 'lines.*.text' => 'required|string|max:350',
@@ -83,10 +89,12 @@ class VoiceStudio
             'audio' => 'required_without:track|prohibits:track|'.self::AUDIO,
             'track' => 'nullable|required_without:audio|integer|min:1',
             'direction' => 'nullable|string|max:1000',
-        ]))->validate();
+        ]);
+        $data = validator($input, ['name' => 'required|string|max:100',
+            'mode' => $images ? 'required|in:images' : 'required|in:speech,dub,h3'] + $rules)->validate();
         $saved = [];
         try {
-            return DB::transaction(function () use ($data, $speech, $uuid, &$saved) {
+            return DB::transaction(function () use ($data, $speech, $images, $uuid, &$saved) {
                 $uid = $this->uid;
                 User::lockForUpdate()->findOrFail($uid);
                 if ($uuid && ($previous = $this->jobs()->where('api_request', $uuid)->first())) {
@@ -112,8 +120,22 @@ class VoiceStudio
                     }
                 } else {
                     abort_if(app(LocalStudioQueue::class)->videoBusy($uid), 409, 'A video is already active.');
-                    $payload['direction'] = $data['direction'] ?? '';
-                    foreach (['video', 'audio'] as $key) {
+                    if ($images) {
+                        $project = \App\Models\LocalStudioProject::where('user_id', $uid)->where('third_party', true)->firstOrFail();
+                        $payload = ['prompt' => $data['prompt'], 'seconds' => (int) $data['seconds']];
+                        if (isset($data['seed'])) {
+                            $payload['seed'] = (int) $data['seed'];
+                        }
+                        foreach (array_merge([$data['first']], array_values($data['references'] ?? [])) as $i => $id) {
+                            $asset = $project->assets()->where('kind', 'upload')->findOrFail($id);
+                            $file = "voice/$uid/".bin2hex(random_bytes(20));
+                            abort_unless(Storage::disk('local')->copy($asset->path, $file), 500);
+                            $saved[] = $files["frame_$i"] = $file;
+                        }
+                    } else {
+                        $payload['direction'] = $data['direction'] ?? '';
+                    }
+                    foreach ($images ? ['audio'] : ['video', 'audio'] as $key) {
                         if (isset($data[$key])) {
                             $file = $data[$key]->store("voice/$uid", 'local');
                         } else {

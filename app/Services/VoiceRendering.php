@@ -17,9 +17,14 @@ class VoiceRendering
 
     public function call(User $user, string $tool, array $args)
     {
-        abort_unless(self::allowed($user), 403, 'Create a key with voice access on the rendering page.');
+        abort_unless(config('voice.enabled'), 403);
         $studio = new VoiceStudio($user->id);
         $jobs = $studio->jobs()->whereNotNull('api_request');
+        if (!self::allowed($user)) {
+            abort_unless(in_array($tool, ['render_with_audio', 'voice_status', 'download'], true), 403,
+                'Create a key with voice access on the rendering page.');
+            $jobs->where('mode', 'images');
+        }
         if ($tool === 'voice_catalog') {
             return ['online' => Cache::has('voice-worker-online'), 'busy' => $studio->jobs()->active()->exists(),
                 'active_id' => $jobs->active()->value('id'),
@@ -36,14 +41,18 @@ class VoiceRendering
             return Storage::disk('local')->download($job->result, "voice-$job->id.$ext");
         }
         $uuid = validator($args, ['request_id' => 'required|string|uuid'])->validate()['request_id'];
-        if ($tool === 'create_voice') {
-            if (!isset($args['sample'])) {
+        if (in_array($tool, ['create_voice', 'render_with_audio'], true)) {
+            $field = $tool === 'create_voice' ? 'sample' : 'audio';
+            if (!isset($args[$field])) {
                 $encoded = validator($args, ['base64' => 'required|string|max:16777216'])->validate()['base64'];
                 $audio = base64_decode($encoded, true);
                 abort_unless($audio, 422, 'Invalid sample.');
                 $tmp = tmpfile();
                 abort_unless($tmp && fwrite($tmp, $audio) === strlen($audio), 500);
-                $args['sample'] = new UploadedFile(stream_get_meta_data($tmp)['uri'], 'sample.wav', null, null, true);
+                $args[$field] = new UploadedFile(stream_get_meta_data($tmp)['uri'], 'sample.wav', null, null, true);
+            }
+            if ($tool === 'render_with_audio') {
+                return $this->present($studio->render(['mode' => 'images'] + $args, $uuid));
             }
             return ['voice' => 'sample_'.$studio->save($args, $uuid)];
         }

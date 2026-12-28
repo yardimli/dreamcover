@@ -70,22 +70,37 @@ def speech(folder, data):
     return folder / "speech.wav"
 
 
-def workflow(ticket, seconds, width, height, direction):
+def workflow(ticket, seconds, width, height, direction, images=None):
     graph = json.loads((ROOT / "video_minimax_h3_r2v_api.json").read_text(encoding="utf-8"))
     graph = {k: v for k, v in graph.items() if v["class_type"] not in ("LoadImage", "ResolutionSelector", "VAEDecodeAudio")}
     ref = graph["136"]["inputs"]
     for key in list(ref):
         if key.startswith("ref_") and "." in key:
             del ref[key]
-    graph["dc_video"] = {"class_type": "LoadVideo", "inputs": {"file": ticket + ".mp4"}}
-    graph["dc_frames"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["dc_video", 0]}}
     graph["dc_audio"] = {"class_type": "LoadAudio", "inputs": {"audio": ticket + ".wav"}}
-    ref.update({"width": width, "height": height, "ref_videos.ref_video_0": ["dc_frames", 0],
-                "ref_video_audios.ref_video_audio_0": ["dc_audio", 0]})
-    graph["138"]["inputs"]["value"] = (
-        "Recreate <Video 1> faithfully with <Audio 1> as its synchronized dialogue. "
-        "Keep characters, composition, background and motion. Animate only the speaking person's "
-        "mouth naturally to the exact syllables and pauses of the audio. No subtitles. " + direction)
+    ref.update({"width": width, "height": height})
+    if images:
+        # The first frame is a guide, so Picture 1 starts with the first extra reference.
+        ref["ref_audios.ref_audio_0"] = ["dc_audio", 0]
+        for i, path in enumerate(images):
+            node = f"frame_{i}"
+            graph[node] = {"class_type": "LoadImage", "inputs": {"image": path.name}}
+            if i:
+                ref[f"ref_images.ref_image_{i-1}"] = [node, 0]
+        graph["guide"] = {"class_type": "MiniMaxH3AddGuide", "inputs": {
+            "positive": ["136", 0], "latent": ["136", 1], "image": ["frame_0", 0],
+            "vae": ["119", 0], "frame_idx": 0}}
+        graph["126"]["inputs"]["conditioning"] = ["guide", 0]
+        graph["138"]["inputs"]["value"] = direction
+    else:
+        graph["dc_video"] = {"class_type": "LoadVideo", "inputs": {"file": ticket + ".mp4"}}
+        graph["dc_frames"] = {"class_type": "GetVideoComponents", "inputs": {"video": ["dc_video", 0]}}
+        ref.update({"ref_videos.ref_video_0": ["dc_frames", 0],
+                    "ref_video_audios.ref_video_audio_0": ["dc_audio", 0]})
+        graph["138"]["inputs"]["value"] = (
+            "Recreate <Video 1> faithfully with <Audio 1> as its synchronized dialogue. "
+            "Keep characters, composition, background and motion. Animate only the speaking person's "
+            "mouth naturally to the exact syllables and pauses of the audio. No subtitles. " + direction)
     graph["132"]["inputs"]["value"] = seconds
     graph["129"]["inputs"]["noise_seed"] = secrets.randbits(48)
     graph["146"]["inputs"]["value"] = True
@@ -133,3 +148,35 @@ def video(folder, mode, direction):
     if mode == "h3":
         source.unlink()
     return result
+
+
+def image_video(folder, data):
+    seconds = int(data["seconds"])
+    if not 5 <= seconds <= 15 or duration(folder / "audio") > seconds + .05:
+        raise BadMedia("length")
+    token = folder.name
+    sound = COMFY / "input" / (token + ".wav")
+    images = []
+    try:
+        ff("-protocol_whitelist", "file", "-i", folder / "audio", "-vn", "-af", "apad",
+           "-t", seconds, "-ar", 32000, "-ac", 2, sound)
+        for i, frame in enumerate(sorted(folder.glob("frame_*"))):
+            path = COMFY / "input" / f"{token}_{i}.png"
+            images.append(path)
+            ff("-protocol_whitelist", "file", "-i", frame, "-frames:v", 1, path)
+        if not 1 <= len(images) <= 5:
+            raise BadMedia("media")
+        graph = workflow(token, seconds, 1056, 608, data["prompt"], images)
+        if "seed" in data:
+            graph["129"]["inputs"]["noise_seed"] = data["seed"]
+        submit(graph)
+        source = next((COMFY / "output/video").glob("dc_" + token + "*.mp4"))
+        result = folder / "final.mp4"
+        ff("-protocol_whitelist", "file", "-i", source, "-i", sound, "-map", "0:v:0", "-map", "1:a:0",
+           "-map_metadata", "-1", "-vf", "crop=1056:594", "-c:v", "libx264", "-crf", 15, "-preset", "fast", "-pix_fmt", "yuv420p",
+           "-c:a", "aac", "-b:a", "160k", "-t", seconds, "-movflags", "+faststart", result)
+        source.unlink()
+        return result
+    finally:
+        for file in [sound, *images]:
+            file.unlink(missing_ok=True)
