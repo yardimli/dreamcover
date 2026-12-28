@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\LocalStudioAsset;
+use App\Models\LocalStudioProject;
 use App\Models\User;
 use App\Models\VoiceJob;
 use App\Models\VoiceProfile;
@@ -69,13 +70,15 @@ class VoiceStudio
         });
     }
 
-    public function render(array $input, ?string $uuid = null): VoiceJob
+    public function render(array $input, ?string $uuid = null, ?LocalStudioProject $cartoon = null): VoiceJob
     {
         $speech = ($input['mode'] ?? null) === 'speech';
-        $images = $uuid && ($input['mode'] ?? null) === 'images';
+        $images = ($uuid || $cartoon) && ($input['mode'] ?? null) === 'images';
         $rules = $images ? [
             'first' => 'required|integer|min:1', 'references' => 'sometimes|array|max:4',
-            'references.*' => 'integer|min:1|distinct', 'audio' => 'required|'.self::AUDIO,
+            'references.*' => 'integer|min:1|distinct', 'audio' => $cartoon ? 'prohibited' : 'required|'.self::AUDIO,
+            'track' => $cartoon ? 'nullable|integer|min:1' : 'prohibited',
+            'effect' => $cartoon ? 'required|in:none,room,ceiling_on,desk_on,both,desk_off,ceiling_off' : 'prohibited',
             'prompt' => 'required|string|max:10000', 'seconds' => 'required|integer|min:5|max:15',
             'seed' => 'sometimes|integer|min:0|max:9007199254740988',
         ] : ($speech ? [
@@ -94,7 +97,7 @@ class VoiceStudio
             'mode' => $images ? 'required|in:images' : 'required|in:speech,dub,h3'] + $rules)->validate();
         $saved = [];
         try {
-            return DB::transaction(function () use ($data, $speech, $images, $uuid, &$saved) {
+            return DB::transaction(function () use ($data, $speech, $images, $uuid, $cartoon, &$saved) {
                 $uid = $this->uid;
                 User::lockForUpdate()->findOrFail($uid);
                 if ($uuid && ($previous = $this->jobs()->where('api_request', $uuid)->first())) {
@@ -121,13 +124,18 @@ class VoiceStudio
                 } else {
                     abort_if(app(LocalStudioQueue::class)->videoBusy($uid), 409, 'A video is already active.');
                     if ($images) {
-                        $project = \App\Models\LocalStudioProject::where('user_id', $uid)->where('third_party', true)->firstOrFail();
+                        abort_if($cartoon && ($cartoon->user_id != $uid || $cartoon->third_party), 403);
+                        $project = $cartoon ?? LocalStudioProject::where('user_id', $uid)->where('third_party', true)->firstOrFail();
                         $payload = ['prompt' => $data['prompt'], 'seconds' => (int) $data['seconds']];
+                        if ($cartoon) {
+                            $payload['effect'] = $data['effect'];
+                        }
                         if (isset($data['seed'])) {
                             $payload['seed'] = (int) $data['seed'];
                         }
                         foreach (array_merge([$data['first']], array_values($data['references'] ?? [])) as $i => $id) {
-                            $asset = $project->assets()->where('kind', 'upload')->findOrFail($id);
+                            $asset = $project->assets()->where('mime', 'like', 'image/%')
+                                ->when(!$cartoon, fn ($query) => $query->where('kind', 'upload'))->findOrFail($id);
                             $file = "voice/$uid/".bin2hex(random_bytes(20));
                             abort_unless(Storage::disk('local')->copy($asset->path, $file), 500);
                             $saved[] = $files["frame_$i"] = $file;
@@ -135,7 +143,11 @@ class VoiceStudio
                     } else {
                         $payload['direction'] = $data['direction'] ?? '';
                     }
-                    foreach ($images ? ['audio'] : ['video', 'audio'] as $key) {
+                    $keys = $images ? ['audio'] : ['video', 'audio'];
+                    if ($cartoon && empty($data['track'])) {
+                        $keys = [];
+                    }
+                    foreach ($keys as $key) {
                         if (isset($data[$key])) {
                             $file = $data[$key]->store("voice/$uid", 'local');
                         } else {

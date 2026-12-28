@@ -45,6 +45,16 @@ Start with `video_status` (no ID) or `GET /queue`. Use `video_catalog` to choose
 
 Uploads and results appear in the user's **Third-party rendering** project in Local Studio. The key cannot read other projects. If a browser video is using the slot elsewhere, the queue reports busy without disclosing that video's details. See the public guide for HTTP examples and the tool arguments.
 
+### Cartoon Studio
+
+Open **Create → Cartoon Studio** at [dreamcover.art/cartoon-studio](https://dreamcover.art/cartoon-studio). Each private episode has a corresponding Local Studio project. Deleting that project removes the board. The cast and scene artwork come from local H3, MOSS or Ideogram workflows. Only the optional story writer uses OpenRouter. Review the draft before appending scenes.
+
+1. Set the title, story idea and art direction. Generate or upload character and location references in **Cast & sets**.
+2. Select up to four references per scene. Create an opening frame and write the movement and dialogue. Set 5–15 seconds, voice, delay and optional local fan sounds. Switch cues occur two seconds into the scene.
+3. Generate speech, listen and render the H3 video. Regenerate media after edits. One active video is allowed across the account. **Watch** plays available clips in order. Use **Download film** when all clips are ready.
+
+Run migrations, enable Local Studio and Voice Studio and keep the Windows voice worker's render.py and worker.py current. The scene worker mixes sound with NumPy and SoundFile, then produces matching H.264/AAC MP4 clips. Install FFmpeg at /opt/dreamcover-ffmpeg/ffmpeg or on the web process PATH. Exports concatenate local clips in episode order without re-encoding and remove temporary files after the response.
+
 ### Voice Studio
 
 Use the [agent skill](public/skills/dreamcover-rendering/SKILL.md) and [live voice examples](https://dreamcover.art/rendering#voices). Run the voice API migration and enable Voice Studio before creating a voice-enabled key. Older keys keep video-only permissions. A voice-enabled agent can use all saved profiles without receiving recordings or transcripts. Use `voice_catalog`, optionally `create_voice` with explicit consent, then `render_speech`. Poll `voice_status` and pass the completed speech ID and an API video ID to `dub_video`. Poll the new job with `voice_status` and download with the same bearer key.

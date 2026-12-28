@@ -80,7 +80,7 @@ class VoiceWorkerController extends Controller
             if ($path) Storage::disk('local')->delete($path);
             abort(409);
         }
-        Storage::disk('local')->delete(array_values(array_intersect_key($job->files, array_flip(['video', 'audio']))));
+        Storage::disk('local')->delete(array_values(array_intersect_key($job->files, array_flip(['video', 'audio', 'frame_0', 'frame_1', 'frame_2', 'frame_3', 'frame_4']))));
         return response()->noContent();
     }
 }

@@ -42,6 +42,7 @@
                                 <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('voice.index') }}">Voice Studio</a>
                             @endif
                             @if(config('local-studio.enabled'))
+                                <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('cartoon.index') }}">Cartoon Studio</a>
                                 <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('local.index') }}">Local Studio</a>
                                 <a class="block rounded-lg px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800" href="{{ route('render.guide') }}">Third-party rendering</a>
                             @endif

@@ -150,16 +150,59 @@ def video(folder, mode, direction):
     return result
 
 
+def scene_audio(folder, data, sound):
+    """Mix the local speech and a motor, air and switch foley track."""
+    import numpy as np
+    import soundfile as sf
+
+    rate = 32000
+    seconds = int(data["seconds"])
+    raw = folder / "audio"
+    if raw.exists():
+        if duration(raw) > seconds + .05:
+            raise BadMedia("length")
+        ff("-protocol_whitelist", "file", "-i", raw, "-vn", "-af", "apad",
+           "-t", seconds, "-ar", rate, "-ac", 2, sound)
+    else:
+        sf.write(sound, np.zeros((rate * seconds, 2)), rate)
+    effect = data.get("effect", "none")
+    if effect == "none":
+        return
+    speech, _ = sf.read(sound, always_2d=True)
+    t = np.arange(len(speech)) / rate
+    rng = np.random.default_rng(881)
+    bed = np.convolve(rng.normal(size=len(t)), np.ones(96) / 96, "same") * .014
+    after = np.maximum(t - 2, 0)
+    for motor, hz, blades, level in [("ceiling", 42, 4, .052), ("desk", 97, 3, .045)]:
+        if effect == motor + "_on":
+            speed = 1 - np.exp(-after / (1.4 if motor == "ceiling" else .64))
+        elif effect == motor + "_off":
+            speed = np.maximum(0, 1 - after / (6.8 if motor == "ceiling" else 5.2)) ** 1.3
+        elif effect == "both" or (motor == "ceiling" and effect.startswith("desk")):
+            speed = np.ones_like(t)
+        else:
+            continue
+        phase = 2 * np.pi * np.cumsum(hz * speed) / rate
+        air = np.convolve(rng.normal(size=len(t)), np.ones(22) / 6, "same")
+        bed += level * speed ** .7 * (.55 * np.sin(phase) + .25 * np.sin(phase * 2)
+                + air * (.62 + .27 * np.sin(phase / 15 * blades)))
+    if effect.endswith(("_on", "_off")):
+        for click in [2, 2.07]:
+            dt = t - click
+            bed += .12 * np.exp(-np.maximum(dt, 0) * 145) * (dt >= 0) * np.sin(dt * 5400)
+    bed *= np.minimum(1, np.minimum(t, seconds - t) * 14)
+    sf.write(sound, np.clip(speech + bed[:, None], -.99, .99), rate)
+
+
 def image_video(folder, data):
     seconds = int(data["seconds"])
-    if not 5 <= seconds <= 15 or duration(folder / "audio") > seconds + .05:
+    if not 5 <= seconds <= 15:
         raise BadMedia("length")
     token = folder.name
     sound = COMFY / "input" / (token + ".wav")
     images = []
     try:
-        ff("-protocol_whitelist", "file", "-i", folder / "audio", "-vn", "-af", "apad",
-           "-t", seconds, "-ar", 32000, "-ac", 2, sound)
+        scene_audio(folder, data, sound)
         for i, frame in enumerate(sorted(folder.glob("frame_*"))):
             path = COMFY / "input" / f"{token}_{i}.png"
             images.append(path)
